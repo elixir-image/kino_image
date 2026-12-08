@@ -1,0 +1,20 @@
+# The directory Mix will write compiled artifacts to.
+/_build/
+
+# If you run "mix test --cover", coverage assets end up here.
+/cover/
+
+# The directory Mix downloads your dependencies sources to.
+/deps/
+
+# Where ExDoc output generated docs.
+/doc/
+
+# If the VM crashes, it generates a dump.
+erl_crash.dump
+
+# The package tarball (built via "mix hex.build").
+kino_image-*.tar
+
+# Session context for Claude Code; never committed.
+CLAUDE.local.md

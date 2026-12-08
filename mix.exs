@@ -39,7 +39,19 @@ defmodule KinoImage.MixProject do
       {:ex_doc, "~> 0.40", only: [:release, :dev], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
       {:credo, "~> 1.7", only: [:dev, :test], runtime: false}
-    ]
+    ] ++ maybe_json_polyfill()
+  end
+
+  # json_polyfill (the EEP 68 :json module for OTP 26) is for this
+  # project's own builds only: on OTP 26 the color dependency's
+  # application requires it. OTP 26 consumers add it themselves (see
+  # README), as for Image and Localize.
+  defp maybe_json_polyfill do
+    if Code.ensure_loaded?(:json) do
+      []
+    else
+      [{:json_polyfill, "~> 0.2 or ~> 1.0", only: [:dev, :test]}]
+    end
   end
 
   defp description do

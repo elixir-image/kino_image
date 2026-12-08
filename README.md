@@ -14,6 +14,8 @@
 
 KinoImage supports **Elixir 1.17** and later on **OTP 26** and later.
 
+On OTP 26, also add the [json_polyfill](https://hex.pm/packages/json_polyfill) package, `{:json_polyfill, "~> 0.2 or ~> 1.0"}`, as Image requires there. OTP 27 and later need no extra dependency.
+
 ## Installation
 
 Add `:kino_image` to a notebook's setup cell:

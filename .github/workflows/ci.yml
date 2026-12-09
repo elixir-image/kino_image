@@ -62,11 +62,6 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
 
-      # Until image 1.0 is on hex, mix.exs depends on the sibling checkout
-      # at ../image. Remove this step when it depends on {:image, "~> 1.0"}.
-      - name: Check out image next to this repository
-        run: git clone --depth 1 https://github.com/elixir-image/image.git ../image
-
       - name: Set up Elixir
         uses: erlef/setup-beam@v1
         with:
@@ -141,9 +136,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
-
-      - name: Check out image next to this repository
-        run: git clone --depth 1 https://github.com/elixir-image/image.git ../image
 
       - name: Set up Elixir
         uses: erlef/setup-beam@v1

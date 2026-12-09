@@ -31,10 +31,7 @@ defmodule KinoImage.MixProject do
 
   defp deps do
     [
-      # Until image 1.0 is on hex, the sibling checkout is used, and CI
-      # clones it next to this one. Replace with {:image, "~> 1.0"} before
-      # the first publish.
-      {:image, path: "../image"},
+      {:image, "~> 1.0"},
       {:kino, "~> 0.19"},
       {:ex_doc, "~> 0.40", only: [:release, :dev], runtime: false},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},

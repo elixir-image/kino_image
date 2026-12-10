@@ -14,8 +14,80 @@ defmodule KinoImage.OperationsTest do
 
   alias KinoImage.Operations
 
+  @image_path "./test/support/images/Kip_small.png"
+
   setup do
-    %{image: Image.open!("./test/support/images/Kip_small.png")}
+    %{image: Image.open!(@image_path)}
+  end
+
+  defp sample_images do
+    image = Image.open!(@image_path)
+
+    [
+      {"1x1", Image.new!(1, 1, color: :red)},
+      {"8x8", Image.new!(8, 8, color: :red)},
+      {"8x8 with alpha", Image.new!(8, 8, color: [255, 0, 0, 128])},
+      {"300x328", image},
+      {"300x328 with alpha", Image.rounded!(image, radius: 50)}
+    ]
+  end
+
+  defp bound_values(%{type: :select, options: options}) do
+    options
+  end
+
+  defp bound_values(%{min: minimum, max: maximum, default: default}) do
+    Enum.uniq([minimum, default, maximum])
+  end
+
+  defp bound_values(%{type: :colour, default: default}) do
+    Enum.uniq([default, "#000000", "#ffffff"])
+  end
+
+  defp bound_values(%{default: default}) do
+    [default]
+  end
+
+  defp param_values(name, key) do
+    {:ok, operation} = Operations.fetch(name)
+
+    operation.params
+    |> Enum.find(&(&1.key == key))
+    |> bound_values()
+  end
+
+  # The generated calls are the bang functions the cell writes into a
+  # notebook, so a rejected call raises. Each one is rescued here so that
+  # every failing case is reported together, not just the first.
+  defp evaluate(image, name, params) do
+    {:ok, call} = Operations.quoted_call(name, params)
+    piped = {:|>, [], [Macro.var(:image, nil), call]}
+
+    try do
+      {result, _binding} = Code.eval_quoted(piped, image: image)
+
+      rendered(result)
+    rescue
+      exception -> {:raised, Exception.message(exception)}
+    end
+  end
+
+  # libvips is lazy, so a pipeline can build and then fail only when its
+  # pixels are computed. The cell's preview encodes a PNG, so each result
+  # is encoded the same way here.
+  defp rendered(%Vix.Vips.Image{} = image) do
+    case Image.write(image, :memory, suffix: ".png") do
+      {:ok, _binary} -> :ok
+      {:error, error} -> {:render_failed, error}
+    end
+  end
+
+  defp rendered(other) do
+    {:not_an_image, other}
+  end
+
+  defp failures(cases) do
+    Enum.reject(cases, fn {_case, result} -> result == :ok end)
   end
 
   describe "the catalogue" do
@@ -124,6 +196,58 @@ defmodule KinoImage.OperationsTest do
         end
 
       assert error.reason == :crop_too_large
+    end
+  end
+
+  describe "every value a form can produce" do
+    # A form can only produce a parameter's minimum, its maximum or something
+    # between, so every parameter is tried at its minimum, default and
+    # maximum, one at a time, on images from 1x1 up and with and without an
+    # alpha band. Crop is left out: its box is measured in pixels against an
+    # image the form cannot see, which is its documented exception, pinned
+    # by the crop test above.
+
+    test "every parameter at its bounds, on images of every size" do
+      cases =
+        for {label, image} <- sample_images(),
+            operation <- Operations.all(),
+            operation.name != :crop,
+            param <- operation.params,
+            value <- bound_values(param) do
+          params = Map.put(Operations.defaults(operation.name), param.key, value)
+          {{label, operation.name, param.key, value}, evaluate(image, operation.name, params)}
+        end
+
+      assert failures(cases) == []
+    end
+
+    test "every combination of the thumbnail and avatar selects", %{image: image} do
+      cases =
+        for {name, [first, second]} <- [thumbnail: [:crop, :fit], avatar: [:shape, :size]],
+            first_value <- param_values(name, first),
+            second_value <- param_values(name, second) do
+          params =
+            name
+            |> Operations.defaults()
+            |> Map.put(first, first_value)
+            |> Map.put(second, second_value)
+
+          {{name, first, first_value, second, second_value}, evaluate(image, name, params)}
+        end
+
+      assert failures(cases) == []
+    end
+
+    test "every operation after every colour space the form offers", %{image: image} do
+      cases =
+        for interpretation <- param_values(:to_colorspace, :interpretation),
+            converted = Image.to_colorspace!(image, interpretation),
+            operation <- Operations.all() do
+          params = Operations.defaults(operation.name)
+          {{interpretation, operation.name}, evaluate(converted, operation.name, params)}
+        end
+
+      assert failures(cases) == []
     end
   end
 

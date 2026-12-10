@@ -10,7 +10,11 @@ defmodule KinoImage.Operations do
   Values arrive from the client as strings and are cast to the
   parameter's type; a value that cannot be cast falls back to the
   default and a number outside its range is clamped, so a form never
-  generates a call the function rejects.
+  generates a call the function rejects, with one exception: a crop
+  box is measured in pixels and its valid range depends on the size of
+  the image, which the form does not know. A box that does not fit
+  inside the image produces `Image.crop/5`'s error in the cell's
+  output, and the preview returns when the box is brought back inside.
 
   """
 
@@ -29,7 +33,8 @@ defmodule KinoImage.Operations do
   # Ranges match each function's own domain, so a form cannot produce a
   # call the function rejects. `Image.brightness/2` accepts any number at
   # or above zero, for instance, so its range starts at zero rather than
-  # at a negative number.
+  # at a negative number. Crop is the exception: whether its box fits
+  # depends on the image's size, so its ranges only bound the numbers.
 
   @crop_focus [:none, :center, :entropy, :attention, :low, :high]
   @interpretations [
@@ -93,7 +98,8 @@ defmodule KinoImage.Operations do
     %{
       name: :crop,
       label: "Crop",
-      doc: "Take a rectangle. A negative left or top is measured from the right or bottom.",
+      doc:
+        "Take a rectangle, in pixels, that must fit inside the image. A negative left or top is measured from the right or bottom.",
       call: {[:left, :top, :width, :height], []},
       params: [
         %{key: :left, label: "Left", type: :number, min: -4000, max: 4000, step: 1, default: 0},

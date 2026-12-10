@@ -98,6 +98,33 @@ defmodule KinoImage.OperationsTest do
     test "is an error for an unknown operation" do
       assert :error = Operations.quoted_call(:no_such_operation, %{})
     end
+
+    # The one documented exception to "a form never generates a call the
+    # function rejects": a crop box is in pixels and the form does not know
+    # the image's size. The cell shows `Image.crop/5`'s error until the box
+    # fits again.
+    test "a crop box that does not fit the image is Image.crop's error", %{image: image} do
+      {width, height, _bands} = Image.shape(image)
+
+      fits = %{left: 0, top: 0, width: width, height: height}
+      too_wide = %{fits | width: width + 1}
+
+      assert {:ok, call} = Operations.quoted_call(:crop, fits)
+
+      {result, _binding} =
+        Code.eval_quoted({:|>, [], [Macro.var(:image, nil), call]}, image: image)
+
+      assert Image.shape(result) == Image.shape(image)
+
+      assert {:ok, call} = Operations.quoted_call(:crop, too_wide)
+
+      error =
+        assert_raise Image.Error, fn ->
+          Code.eval_quoted({:|>, [], [Macro.var(:image, nil), call]}, image: image)
+        end
+
+      assert error.reason == :crop_too_large
+    end
   end
 
   describe "cast/2" do

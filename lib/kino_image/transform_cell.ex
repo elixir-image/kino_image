@@ -23,6 +23,11 @@ defmodule KinoImage.TransformCell do
   JavaScript client renders whatever catalogue it is handed, so adding
   an operation needs no change to the client.
 
+  Once the cell has been evaluated, any change to the form that changes
+  the generated source evaluates it again, so the preview follows the
+  form. Parameter sliders report a change when they are released, not
+  while they are dragged.
+
   The cell is registered when the `:kino_image` application starts.
 
   """
@@ -60,7 +65,7 @@ defmodule KinoImage.TransformCell do
         catalogue: client_catalogue()
       )
 
-    {:ok, ctx}
+    {:ok, ctx, reevaluate_on_change: true}
   end
 
   @impl true

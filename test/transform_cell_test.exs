@@ -179,9 +179,18 @@ defmodule KinoImage.TransformCellTest do
     test "round trips its attributes" do
       given = attrs(%{"operations" => [%{"name" => "sepia", "params" => %{"strength" => "0.5"}}]})
 
-      {:ok, ctx} = Transform.init(given, Kino.JS.Live.Context.new())
+      {:ok, ctx, _options} = Transform.init(given, Kino.JS.Live.Context.new())
 
       assert Transform.to_attrs(ctx) == given
+    end
+
+    test "asks to be reevaluated when its source changes" do
+      {kino, _source} = Kino.Test.start_smart_cell!(Transform, attrs(%{}))
+
+      Kino.Test.push_event(kino, "add_operation", %{"name" => "sepia"})
+
+      assert_receive {:runtime_smart_cell_update, _ref, _attrs, source, %{reevaluate: true}}
+      assert source =~ "Image.sepia!"
     end
   end
 end

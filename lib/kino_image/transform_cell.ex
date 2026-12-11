@@ -94,14 +94,14 @@ defmodule KinoImage.TransformCell do
   def handle_info({:variables, variables}, ctx) do
     ctx = assign(ctx, variables: variables)
     broadcast_event(ctx, "variables", %{"variables" => variables})
-    {:noreply, ctx}
+    {:noreply, choose_source_variable(ctx)}
   end
 
   @impl true
   def handle_event("update_field", %{"field" => field, "value" => value}, ctx) do
     ctx = update(ctx, :fields, &Map.put(&1, field, value))
     broadcast_event(ctx, "update", %{"fields" => %{field => value}})
-    {:noreply, ctx}
+    {:noreply, choose_source_variable(ctx)}
   end
 
   def handle_event("update_param", %{"index" => index, "key" => key, "value" => value}, ctx) do
@@ -149,6 +149,28 @@ defmodule KinoImage.TransformCell do
     "#{target} = #{pipeline}\nImage.Kino.show(#{target})"
     |> Code.format_string!()
     |> IO.iodata_to_binary()
+  end
+
+  # A variable source with no variable chosen takes the first image
+  # variable in scope, which is the one its select shows. Without this the
+  # select shows a variable the generated source does not use, and with a
+  # single variable in scope choosing it fires no change event at all. A
+  # variable already chosen is kept, even one no longer in scope.
+  defp choose_source_variable(
+         %{assigns: %{fields: %{"source_type" => "variable"} = fields, variables: [first | _]}} =
+           ctx
+       ) do
+    if fields["source_variable"] in ["", nil] do
+      ctx = update(ctx, :fields, &Map.put(&1, "source_variable", first))
+      broadcast_event(ctx, "update", %{"fields" => %{"source_variable" => first}})
+      ctx
+    else
+      ctx
+    end
+  end
+
+  defp choose_source_variable(ctx) do
+    ctx
   end
 
   defp update_operations(ctx, function) do

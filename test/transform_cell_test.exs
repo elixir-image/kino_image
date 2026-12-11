@@ -14,7 +14,11 @@ defmodule KinoImage.TransformCellTest do
   """
   use ExUnit.Case, async: true
 
+  import Kino.Test
+
   alias KinoImage.TransformCell, as: Transform
+
+  setup :configure_livebook_bridge
 
   @image_path "./test/support/images/Kip_small.png"
 
@@ -184,10 +188,66 @@ defmodule KinoImage.TransformCellTest do
       assert Transform.to_attrs(ctx) == given
     end
 
-    test "asks to be reevaluated when its source changes" do
-      {kino, _source} = Kino.Test.start_smart_cell!(Transform, attrs(%{}))
+    test "a variable source takes the first image variable in scope" do
+      {kino, _source} = start_smart_cell!(Transform, attrs(%{}))
+      send(kino.pid, {:variables, ["photo", "other"]})
 
-      Kino.Test.push_event(kino, "add_operation", %{"name" => "sepia"})
+      push_event(kino, "update_field", %{
+        "field" => "source_type",
+        "value" => "variable"
+      })
+
+      assert_broadcast_event(kino, "update", %{
+        "fields" => %{"source_variable" => "photo"}
+      })
+
+      assert_receive {:runtime_smart_cell_update, _ref, %{"source_variable" => "photo"}, source,
+                      _info}
+
+      assert source =~ "transformed = photo"
+    end
+
+    test "takes the first image variable when the variables arrive later" do
+      given = attrs(%{"source_type" => "variable", "source_variable" => ""})
+      {kino, _source} = start_smart_cell!(Transform, given)
+
+      send(kino.pid, {:variables, ["photo"]})
+
+      assert_receive {:runtime_smart_cell_update, _ref, %{"source_variable" => "photo"}, source,
+                      _info}
+
+      assert source =~ "transformed = photo"
+    end
+
+    test "keeps a variable already chosen, even one not in scope" do
+      given = attrs(%{"source_type" => "variable", "source_variable" => "mine"})
+      {kino, _source} = start_smart_cell!(Transform, given)
+
+      send(kino.pid, {:variables, ["photo"]})
+
+      assert_broadcast_event(kino, "variables", %{"variables" => ["photo"]})
+      refute_receive {:runtime_smart_cell_update, _ref, _attrs, _source, _info}
+    end
+
+    test "leaves a variable source unchosen when no image variable is in scope" do
+      {kino, _source} = start_smart_cell!(Transform, attrs(%{}))
+      send(kino.pid, {:variables, []})
+
+      push_event(kino, "update_field", %{
+        "field" => "source_type",
+        "value" => "variable"
+      })
+
+      assert_receive {:runtime_smart_cell_update, _ref, %{"source_variable" => ""}, _source,
+                      _info}
+
+      refute_receive {:runtime_smart_cell_update, _ref, _attrs, _source, _info}
+    end
+
+    test "asks to be reevaluated when its source changes" do
+      {kino, _source} = start_smart_cell!(Transform, attrs(%{}))
+
+      push_event(kino, "add_operation", %{"name" => "sepia"})
 
       assert_receive {:runtime_smart_cell_update, _ref, _attrs, source, %{reevaluate: true}}
       assert source =~ "Image.sepia!"

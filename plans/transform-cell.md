@@ -1,8 +1,8 @@
 # Image: transform smart cell
 
-**Status:** implemented (v0.1.0), 2026-12-08
+**Status:** implemented (v0.1.0), 2026-12-11
 
-Built in `image` and shipped there in 0.74.0 as `Image.SmartCell.Transform`; moved to this package as `KinoImage.TransformCell` before Image 1.0. The JavaScript client has still not been exercised in a notebook (see `TODO.md`). Module names below are the original ones.
+Built in `image` and shipped there in 0.74.0 as `Image.SmartCell.Transform`; moved to this package as `KinoImage.TransformCell` before Image 1.0. The JavaScript client was exercised in Livebook 0.19.12 on 2026-12-11. Module names below are the original ones.
 
 Addresses [#31](https://github.com/elixir-image/image/issues/31), which asks for an imaging playground in Livebook for experimenting with transformations, citing eVision's smart cells as the precedent.
 

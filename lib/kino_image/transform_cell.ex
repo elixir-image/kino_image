@@ -6,17 +6,20 @@ defmodule KinoImage.TransformCell do
   source image, either a file path or a variable already bound to a
   `t:Vix.Vips.Image.t/0`, adds operations from a catalogue, sets their
   parameters, and sees the result. The cell's source is the pipeline
-  itself, ending in `Image.Kino.show/2`, so converting the cell to a
-  plain Elixir cell leaves readable, working code behind:
+  itself, ending in the variable it binds, so the result is rendered at
+  its own size, and converting the cell to a plain Elixir cell leaves
+  readable, working code behind:
 
   ```elixir
   transformed =
-    Image.open!("photo.jpg")
-    |> Image.thumbnail!(400, crop: :none, fit: :contain)
-    |> Image.blur!(sigma: 1.5)
+    Image.thumbnail!("photo.jpg", 400, crop: :none, fit: :contain) |> Image.blur!(sigma: 1.5)
 
-  Image.Kino.show(transformed)
+  transformed
   ```
+
+  A file whose first operation is **Thumbnail** is opened by
+  `Image.thumbnail!/3` itself, so libvips shrinks the image as it loads
+  it rather than decoding it at full size first.
 
   The operations offered, and the range and default of each
   parameter, are described by `KinoImage.Operations`. The cell's
@@ -139,14 +142,11 @@ defmodule KinoImage.TransformCell do
   def to_source(attrs) do
     target = variable_name(attrs["to_variable"], "transformed")
 
-    steps =
-      attrs
-      |> operation_calls()
-      |> Enum.map(&Macro.to_string/1)
+    {source, calls} = pipeline_start(attrs, operation_calls(attrs))
+    steps = Enum.map(calls, &Macro.to_string/1)
+    pipeline = Enum.join([source | steps], " |> ")
 
-    pipeline = Enum.join([source_expression(attrs) | steps], " |> ")
-
-    "#{target} = #{pipeline}\nImage.Kino.show(#{target})"
+    "#{target} = #{pipeline}\n#{target}"
     |> Code.format_string!()
     |> IO.iodata_to_binary()
   end
@@ -196,18 +196,33 @@ defmodule KinoImage.TransformCell do
 
   # The variable names are interpolated as text, never converted to
   # atoms: they come from text fields, and atoms are not collected.
-  defp source_expression(%{"source_type" => "variable"} = attrs) do
-    variable_name(attrs["source_variable"], "image")
+  # Returns the expression the pipeline starts from and the calls that
+  # follow it. A file whose first operation is a thumbnail is opened by
+  # `Image.thumbnail!/3` itself, which lets libvips shrink the image while
+  # it loads instead of decoding it at full size first.
+  defp pipeline_start(%{"source_type" => "variable"} = attrs, calls) do
+    {variable_name(attrs["source_variable"], "image"), calls}
   end
 
-  defp source_expression(attrs) do
-    path = attrs["source_path"] || ""
+  defp pipeline_start(attrs, [{{:., _, [_, :thumbnail!]} = thumbnail, meta, arguments} | calls]) do
+    {Macro.to_string({thumbnail, meta, [source_path(attrs) | arguments]}), calls}
+  end
 
-    Macro.to_string(
-      quote do
-        Image.open!(unquote(path))
-      end
-    )
+  defp pipeline_start(attrs, calls) do
+    path = source_path(attrs)
+
+    source =
+      Macro.to_string(
+        quote do
+          Image.open!(unquote(path))
+        end
+      )
+
+    {source, calls}
+  end
+
+  defp source_path(attrs) do
+    attrs["source_path"] || ""
   end
 
   defp operation_calls(attrs) do

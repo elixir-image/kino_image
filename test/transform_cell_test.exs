@@ -36,12 +36,12 @@ defmodule KinoImage.TransformCellTest do
   end
 
   describe "to_source/1" do
-    test "a source with no operations opens and shows it" do
+    test "a source with no operations opens it and ends with the variable" do
       source = Transform.to_source(attrs(%{"source_path" => "photo.jpg"}))
 
       assert source == """
              transformed = Image.open!("photo.jpg")
-             Image.Kino.show(transformed)\
+             transformed\
              """
     end
 
@@ -63,11 +63,47 @@ defmodule KinoImage.TransformCellTest do
 
       assert source == """
              thumb =
-               Image.open!("photo.jpg")
-               |> Image.thumbnail!(400, crop: :attention, fit: :contain)
-               |> Image.blur!(sigma: 2.5)
+               Image.thumbnail!("photo.jpg", 400, crop: :attention, fit: :contain) |> Image.blur!(sigma: 2.5)
 
-             Image.Kino.show(thumb)\
+             thumb\
+             """
+    end
+
+    test "opens a file with the thumbnail only when it is the first operation" do
+      source =
+        Transform.to_source(
+          attrs(%{
+            "source_path" => "photo.jpg",
+            "operations" => [
+              %{"name" => "blur", "params" => %{"sigma" => "2.5"}},
+              %{"name" => "thumbnail", "params" => %{"length" => "400"}}
+            ]
+          })
+        )
+
+      assert source == """
+             transformed =
+               Image.open!("photo.jpg")
+               |> Image.blur!(sigma: 2.5)
+               |> Image.thumbnail!(400, crop: :none, fit: :contain)
+
+             transformed\
+             """
+    end
+
+    test "pipes a variable source into a thumbnail" do
+      source =
+        Transform.to_source(
+          attrs(%{
+            "source_type" => "variable",
+            "source_variable" => "photo",
+            "operations" => [%{"name" => "thumbnail", "params" => %{"length" => "400"}}]
+          })
+        )
+
+      assert source == """
+             transformed = photo |> Image.thumbnail!(400, crop: :none, fit: :contain)
+             transformed\
              """
     end
 
@@ -84,7 +120,7 @@ defmodule KinoImage.TransformCellTest do
 
       assert source == """
              out = original |> Image.rounded!(radius: 30)
-             Image.Kino.show(out)\
+             out\
              """
     end
   end

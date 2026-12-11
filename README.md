@@ -6,7 +6,7 @@
 
 * **Image: transform** — pick a source image, from a file or a variable already bound to an image, add operations and adjust their parameters with a live preview.
 
-* **Readable source** — the cell's source is an ordinary `Image` pipeline ending in `Image.Kino.show/2`.
+* **Readable source** — the cell's source is an ordinary `Image` pipeline, and the result is shown at its own size.
 
 * **A catalogue in Elixir** — the operations offered, and each parameter's type, range and default, are described in `KinoImage.Operations`; the JavaScript client renders whatever it is handed.
 
@@ -42,7 +42,7 @@ add an **Image: transform** cell, choose `image` as the source and add a **Thumb
 transformed =
   image |> Image.thumbnail!(400, crop: :none, fit: :contain) |> Image.blur!(sigma: 1.5)
 
-Image.Kino.show(transformed)
+transformed
 ```
 
 Every parameter is written out, defaults included, so the generated call says exactly what it does.
